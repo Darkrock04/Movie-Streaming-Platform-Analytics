@@ -1,0 +1,37 @@
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+
+# Virtual environments
+venv/
+env/
+.env
+
+# SQLite databases (generated at runtime)
+data/*.db
+*.db
+
+# Spark output (generated at runtime)
+spark_output/
+
+# ETL logs and audit
+logs/
+etl_audit.json
+
+# Generated data CSVs (large files)
+data/*.csv
+
+# Checkpoint directories
+spark_output/streaming_checkpoint/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+
+# OS
+.DS_Store
+Thumbs.db

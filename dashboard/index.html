@@ -1,0 +1,827 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>StreamVision Analytics | Movie Streaming Platform Dashboard</title>
+    <meta name="description" content="Interactive analytics dashboard for movie streaming platform metrics including views, revenue, genre popularity, and user insights.">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <style>
+        :root {
+            --bg-primary:    #080c14;
+            --bg-secondary:  #0d1420;
+            --bg-card:       rgba(15, 22, 40, 0.85);
+            --bg-card-hover: rgba(20, 30, 55, 0.95);
+            --accent-1:  #5b8dee;
+            --accent-2:  #a259ff;
+            --accent-3:  #00c9a7;
+            --accent-4:  #ff6b6b;
+            --accent-5:  #ffd166;
+            --text-primary:  #e8edf8;
+            --text-secondary:#8a97b5;
+            --text-muted:    #4a5570;
+            --border:        rgba(91,141,238,0.18);
+            --glow-blue:     0 0 30px rgba(91,141,238,0.25);
+            --glow-purple:   0 0 30px rgba(162,89,255,0.25);
+        }
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Inter', sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+        /* Animated gradient orbs in background */
+        body::before {
+            content: '';
+            position: fixed; top: -50%; left: -20%;
+            width: 600px; height: 600px; border-radius: 50%;
+            background: radial-gradient(circle, rgba(91,141,238,0.08) 0%, transparent 70%);
+            pointer-events: none; z-index: 0;
+            animation: float 12s ease-in-out infinite;
+        }
+        body::after {
+            content: '';
+            position: fixed; bottom: -30%; right: -10%;
+            width: 500px; height: 500px; border-radius: 50%;
+            background: radial-gradient(circle, rgba(162,89,255,0.08) 0%, transparent 70%);
+            pointer-events: none; z-index: 0;
+            animation: float 16s ease-in-out infinite reverse;
+        }
+        @keyframes float { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-30px)} }
+
+        /* ── Header ─────────────────────────────────────── */
+        header {
+            position: relative; z-index: 10;
+            background: rgba(8,12,20,0.95);
+            backdrop-filter: blur(20px);
+            border-bottom: 1px solid var(--border);
+            padding: 0 32px;
+            display: flex; align-items: center; justify-content: space-between;
+            height: 68px;
+        }
+        .logo {
+            display: flex; align-items: center; gap: 12px;
+        }
+        .logo-icon {
+            width: 38px; height: 38px; border-radius: 10px;
+            background: linear-gradient(135deg, var(--accent-1), var(--accent-2));
+            display: flex; align-items: center; justify-content: center;
+            font-size: 18px; box-shadow: var(--glow-blue);
+        }
+        .logo-text { font-size: 1.2rem; font-weight: 700; letter-spacing: -0.3px; }
+        .logo-text span { color: var(--accent-1); }
+        .header-right { display: flex; align-items: center; gap: 18px; }
+        .live-badge {
+            display: flex; align-items: center; gap: 7px;
+            background: rgba(0,201,167,0.12); border: 1px solid rgba(0,201,167,0.3);
+            padding: 5px 14px; border-radius: 20px;
+            font-size: 0.78rem; color: var(--accent-3); font-weight: 600;
+        }
+        .live-dot {
+            width: 7px; height: 7px; border-radius: 50%;
+            background: var(--accent-3);
+            animation: pulse 1.5s ease-in-out infinite;
+        }
+        @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.4;transform:scale(0.8)} }
+        .last-updated { font-size: 0.78rem; color: var(--text-secondary); }
+
+        /* ── Main Layout ─────────────────────────────────── */
+        main {
+            position: relative; z-index: 1;
+            max-width: 1440px; margin: 0 auto;
+            padding: 28px 32px 48px;
+        }
+        .section-title {
+            font-size: 0.72rem; font-weight: 600; letter-spacing: 2px;
+            text-transform: uppercase; color: var(--accent-1);
+            margin-bottom: 16px;
+        }
+
+        /* ── KPI Cards ───────────────────────────────────── */
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 16px; margin-bottom: 28px;
+        }
+        .kpi-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 22px 20px;
+            position: relative; overflow: hidden;
+            transition: all 0.3s ease;
+            cursor: default;
+        }
+        .kpi-card:hover {
+            background: var(--bg-card-hover);
+            transform: translateY(-3px);
+            box-shadow: var(--glow-blue);
+            border-color: rgba(91,141,238,0.4);
+        }
+        .kpi-card::before {
+            content: '';
+            position: absolute; top: 0; left: 0; right: 0; height: 2px;
+            border-radius: 16px 16px 0 0;
+        }
+        .kpi-card:nth-child(1)::before { background: linear-gradient(90deg,var(--accent-1),var(--accent-2)); }
+        .kpi-card:nth-child(2)::before { background: linear-gradient(90deg,var(--accent-3),var(--accent-1)); }
+        .kpi-card:nth-child(3)::before { background: linear-gradient(90deg,var(--accent-2),var(--accent-4)); }
+        .kpi-card:nth-child(4)::before { background: linear-gradient(90deg,var(--accent-5),var(--accent-3)); }
+        .kpi-card:nth-child(5)::before { background: linear-gradient(90deg,var(--accent-4),var(--accent-5)); }
+        .kpi-label {
+            font-size: 0.75rem; color: var(--text-secondary);
+            font-weight: 500; margin-bottom: 10px;
+            display: flex; align-items: center; gap: 6px;
+        }
+        .kpi-value {
+            font-size: 1.85rem; font-weight: 800;
+            letter-spacing: -1px; line-height: 1;
+            margin-bottom: 8px;
+        }
+        .kpi-card:nth-child(1) .kpi-value { color: var(--accent-1); }
+        .kpi-card:nth-child(2) .kpi-value { color: var(--accent-3); }
+        .kpi-card:nth-child(3) .kpi-value { color: var(--accent-2); }
+        .kpi-card:nth-child(4) .kpi-value { color: var(--accent-5); }
+        .kpi-card:nth-child(5) .kpi-value { color: var(--accent-4); }
+        .kpi-change {
+            font-size: 0.73rem; font-weight: 600;
+            display: flex; align-items: center; gap: 4px;
+        }
+        .kpi-change.up   { color: var(--accent-3); }
+        .kpi-change.down { color: var(--accent-4); }
+
+        /* ── Chart Cards ─────────────────────────────────── */
+        .chart-grid-3 {
+            display: grid;
+            grid-template-columns: 2fr 1fr 1fr;
+            gap: 18px; margin-bottom: 18px;
+        }
+        .chart-grid-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 18px; margin-bottom: 18px;
+        }
+        .chart-grid-2-1 {
+            display: grid;
+            grid-template-columns: 1.4fr 1fr;
+            gap: 18px; margin-bottom: 18px;
+        }
+        .chart-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 18px;
+            padding: 22px 24px;
+            transition: all 0.3s ease;
+        }
+        .chart-card:hover {
+            border-color: rgba(91,141,238,0.3);
+            box-shadow: 0 8px 30px rgba(0,0,0,0.4);
+        }
+        .chart-header {
+            display: flex; align-items: center; justify-content: space-between;
+            margin-bottom: 18px;
+        }
+        .chart-title {
+            font-size: 0.92rem; font-weight: 600; color: var(--text-primary);
+        }
+        .chart-subtitle {
+            font-size: 0.73rem; color: var(--text-secondary); margin-top: 2px;
+        }
+        .chart-badge {
+            font-size: 0.7rem; font-weight: 600; padding: 4px 10px;
+            border-radius: 20px; background: rgba(91,141,238,0.12);
+            color: var(--accent-1); border: 1px solid rgba(91,141,238,0.2);
+        }
+        .chart-container { position: relative; }
+        canvas { display: block; }
+
+        /* ── Scrollable Table ────────────────────────────── */
+        .table-section { margin-bottom: 18px; }
+        .data-table {
+            width: 100%; border-collapse: collapse;
+            font-size: 0.82rem;
+        }
+        .data-table thead th {
+            text-align: left; padding: 10px 14px;
+            color: var(--text-secondary); font-weight: 600;
+            font-size: 0.72rem; letter-spacing: 0.5px;
+            border-bottom: 1px solid var(--border);
+        }
+        .data-table tbody tr {
+            border-bottom: 1px solid rgba(255,255,255,0.03);
+            transition: background 0.2s;
+        }
+        .data-table tbody tr:hover { background: rgba(91,141,238,0.06); }
+        .data-table tbody td { padding: 10px 14px; color: var(--text-primary); }
+        .rank-badge {
+            display: inline-flex; align-items: center; justify-content: center;
+            width: 24px; height: 24px; border-radius: 6px;
+            font-size: 0.72rem; font-weight: 700;
+        }
+        .rank-1 { background: rgba(255,209,102,0.2); color: var(--accent-5); }
+        .rank-2 { background: rgba(91,141,238,0.1); color: var(--accent-1); }
+        .rank-3 { background: rgba(162,89,255,0.1); color: var(--accent-2); }
+        .rank-n { background: rgba(255,255,255,0.05); color: var(--text-secondary); }
+        .progress-bar {
+            height: 5px; border-radius: 3px;
+            background: rgba(255,255,255,0.08); overflow: hidden;
+        }
+        .progress-fill { height: 100%; border-radius: 3px; transition: width 1s ease; }
+
+        /* ── Footer ─────────────────────────────────────── */
+        footer {
+            text-align: center; padding: 24px;
+            color: var(--text-muted); font-size: 0.75rem;
+            border-top: 1px solid var(--border);
+            position: relative; z-index: 1;
+        }
+
+        /* ── Responsive ──────────────────────────────────── */
+        @media (max-width: 1200px) {
+            .kpi-grid { grid-template-columns: repeat(3, 1fr); }
+            .chart-grid-3 { grid-template-columns: 1fr 1fr; }
+        }
+        @media (max-width: 768px) {
+            main { padding: 16px; }
+            .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+            .chart-grid-3, .chart-grid-2, .chart-grid-2-1 { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+
+<!-- ── Header ──────────────────────────────────────────── -->
+<header>
+    <div class="logo">
+        <div class="logo-icon">🎬</div>
+        <div class="logo-text">Stream<span>Vision</span> Analytics</div>
+    </div>
+    <div class="header-right">
+        <div class="live-badge">
+            <div class="live-dot"></div>
+            LIVE DATA
+        </div>
+        <div class="last-updated" id="lastUpdated">Updated: --</div>
+    </div>
+</header>
+
+<!-- ── Main ────────────────────────────────────────────── -->
+<main>
+
+    <!-- KPI Section -->
+    <div class="section-title">Key Performance Indicators</div>
+    <div class="kpi-grid">
+        <div class="kpi-card">
+            <div class="kpi-label">📊 Total Users</div>
+            <div class="kpi-value" id="kpiUsers">10,000</div>
+            <div class="kpi-change up">↑ 12.4% vs last month</div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-label">💰 Monthly Revenue</div>
+            <div class="kpi-value" id="kpiRevenue">$842K</div>
+            <div class="kpi-change up">↑ 8.7% MoM growth</div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-label">▶️ Total Views</div>
+            <div class="kpi-value" id="kpiViews">500K</div>
+            <div class="kpi-change up">↑ 18.2% YoY</div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-label">⏱️ Avg Watch Time</div>
+            <div class="kpi-value" id="kpiWatchTime">68m</div>
+            <div class="kpi-change up">↑ 4.1% vs baseline</div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-label">📉 Churn Rate</div>
+            <div class="kpi-value" id="kpiChurn">3.2%</div>
+            <div class="kpi-change down">↓ 0.8% improvement</div>
+        </div>
+    </div>
+
+    <!-- Row 1: Viewing Trend + Genre Donut + Device Pie -->
+    <div class="chart-grid-3">
+        <div class="chart-card">
+            <div class="chart-header">
+                <div>
+                    <div class="chart-title">📈 Monthly Viewing Trends</div>
+                    <div class="chart-subtitle">Total sessions + 7-day rolling avg</div>
+                </div>
+                <span class="chart-badge">2024–2026</span>
+            </div>
+            <div class="chart-container">
+                <canvas id="viewingTrendChart" height="140"></canvas>
+            </div>
+        </div>
+        <div class="chart-card">
+            <div class="chart-header">
+                <div>
+                    <div class="chart-title">🎭 Genre Distribution</div>
+                    <div class="chart-subtitle">View share by genre</div>
+                </div>
+            </div>
+            <div class="chart-container">
+                <canvas id="genreChart" height="155"></canvas>
+            </div>
+        </div>
+        <div class="chart-card">
+            <div class="chart-header">
+                <div>
+                    <div class="chart-title">📱 Device Breakdown</div>
+                    <div class="chart-subtitle">Sessions by device type</div>
+                </div>
+            </div>
+            <div class="chart-container">
+                <canvas id="deviceChart" height="155"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <!-- Row 2: Revenue bars + User Growth area -->
+    <div class="chart-grid-2">
+        <div class="chart-card">
+            <div class="chart-header">
+                <div>
+                    <div class="chart-title">💳 Revenue by Subscription Tier</div>
+                    <div class="chart-subtitle">Monthly revenue breakdown</div>
+                </div>
+                <span class="chart-badge">All tiers</span>
+            </div>
+            <div class="chart-container">
+                <canvas id="revenueChart" height="130"></canvas>
+            </div>
+        </div>
+        <div class="chart-card">
+            <div class="chart-header">
+                <div>
+                    <div class="chart-title">🚀 User Growth</div>
+                    <div class="chart-subtitle">Cumulative registered users</div>
+                </div>
+                <span class="chart-badge">Since Jan 2024</span>
+            </div>
+            <div class="chart-container">
+                <canvas id="userGrowthChart" height="130"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <!-- Row 3: Geographic bar + Completion histogram -->
+    <div class="chart-grid-2-1">
+        <div class="chart-card">
+            <div class="chart-header">
+                <div>
+                    <div class="chart-title">🌍 Top Markets by Views</div>
+                    <div class="chart-subtitle">Geographic distribution of streaming sessions</div>
+                </div>
+            </div>
+            <div class="chart-container">
+                <canvas id="geoChart" height="130"></canvas>
+            </div>
+        </div>
+        <div class="chart-card">
+            <div class="chart-header">
+                <div>
+                    <div class="chart-title">✅ Completion Rate</div>
+                    <div class="chart-subtitle">% of sessions fully watched</div>
+                </div>
+            </div>
+            <div class="chart-container">
+                <canvas id="completionChart" height="155"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <!-- Top Movies Table -->
+    <div class="chart-card table-section">
+        <div class="chart-header">
+            <div>
+                <div class="chart-title">🏆 Top 10 Movies by Total Views</div>
+                <div class="chart-subtitle">Ranked by total streaming sessions with completion rate</div>
+            </div>
+            <span class="chart-badge">All Time</span>
+        </div>
+        <table class="data-table" id="topMoviesTable">
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>Title</th>
+                    <th>Genre</th>
+                    <th>IMDB</th>
+                    <th>Total Views</th>
+                    <th>Completion</th>
+                    <th>Avg Mins</th>
+                    <th>Trend</th>
+                </tr>
+            </thead>
+            <tbody id="topMoviesBody"></tbody>
+        </table>
+    </div>
+
+    <!-- Row 4: Stream Quality + Age Group -->
+    <div class="chart-grid-2">
+        <div class="chart-card">
+            <div class="chart-header">
+                <div>
+                    <div class="chart-title">🖥️ Stream Quality Distribution</div>
+                    <div class="chart-subtitle">SD / HD / FHD / 4K session share</div>
+                </div>
+            </div>
+            <div class="chart-container">
+                <canvas id="qualityChart" height="130"></canvas>
+            </div>
+        </div>
+        <div class="chart-card">
+            <div class="chart-header">
+                <div>
+                    <div class="chart-title">👥 Viewers by Age Group</div>
+                    <div class="chart-subtitle">User demographics</div>
+                </div>
+            </div>
+            <div class="chart-container">
+                <canvas id="ageChart" height="130"></canvas>
+            </div>
+        </div>
+    </div>
+
+</main>
+
+<footer>
+    StreamVision Analytics Dashboard &nbsp;|&nbsp; Movie Streaming Platform Analytics Project &nbsp;|&nbsp; Built with Chart.js &amp; Vanilla JS
+</footer>
+
+<script>
+// ── Shared Chart.js Defaults ──────────────────────────────────
+Chart.defaults.color = '#8a97b5';
+Chart.defaults.font.family = "'Inter', sans-serif";
+Chart.defaults.font.size = 11;
+Chart.defaults.plugins.legend.labels.usePointStyle = true;
+Chart.defaults.plugins.legend.labels.boxHeight = 8;
+
+const PALETTE = ['#5b8dee','#a259ff','#00c9a7','#ff6b6b','#ffd166',
+                  '#06d6a0','#ef476f','#118ab2','#f8961e','#43aa8b'];
+
+function gridOpts(alpha = 0.07) {
+    return { color: `rgba(91,141,238,${alpha})`, drawBorder: false };
+}
+function tickOpts() {
+    return { color: '#8a97b5' };
+}
+
+// ── Synthetic Data ────────────────────────────────────────────
+const months = ['Jan 24','Feb 24','Mar 24','Apr 24','May 24','Jun 24',
+                 'Jul 24','Aug 24','Sep 24','Oct 24','Nov 24','Dec 24',
+                 'Jan 25','Feb 25','Mar 25','Apr 25','May 25','Jun 25',
+                 'Jul 25','Aug 25','Sep 25','Oct 25','Nov 25','Dec 25',
+                 'Jan 26','Feb 26'];
+
+// Monthly views (thousands, upward trend with seasonality)
+const monthlyViews = [14.2,13.8,15.6,16.1,17.4,19.2,21.0,22.4,20.8,23.1,26.5,29.8,
+                       25.0,23.5,26.8,28.4,30.2,32.7,35.1,36.8,34.5,37.2,41.3,45.6,
+                       38.5,36.2];
+
+// 7-day rolling avg approximation
+const rollingAvg = monthlyViews.map((v,i) => {
+    const slice = monthlyViews.slice(Math.max(0,i-3), i+1);
+    return +(slice.reduce((a,b)=>a+b,0)/slice.length).toFixed(1);
+});
+
+// Genre data
+const genres       = ['Action','Drama','Comedy','Thriller','Sci-Fi','Horror',
+                       'Romance','Animation','Documentary','Fantasy'];
+const genreViews   = [22,18,15,12,10,7,6,4,3,3];
+
+// Device data
+const deviceTypes  = ['Mobile','Desktop','Smart TV','Tablet','Console'];
+const deviceShares = [38,24,18,12,8];
+
+// Revenue by tier
+const revenueTiers   = ['Premium','Standard','Basic','Free'];
+const revenueMonthly = [
+    [310,295,320,340,360,385,405,420,398,432,475,520,445,425,460,490,515,548,582,610,580,625,688,752,630,595],
+    [220,210,228,240,252,268,285,294,278,302,330,362,310,298,320,342,360,382,406,422,402,434,478,524,440,415],
+    [185,178,192,200,210,224,238,246,232,252,276,302,258,248,268,284,300,318,338,352,334,362,398,436,365,345],
+    [28, 26, 30, 31, 33, 36, 39, 41, 38, 42, 47, 54, 44, 42, 46, 49, 52, 56, 60, 63, 60, 65, 72, 80, 66, 62],
+];
+
+// Cumulative users
+const cumulativeUsers = months.map((_,i) => Math.round(900 + i * 360 + Math.random()*200));
+
+// Top countries
+const countries    = ['United States','India','United Kingdom','Canada','Germany',
+                       'Brazil','Australia','Japan','France','Mexico'];
+const countryViews = [127500,91800,40800,35700,30600,25500,20400,20400,25500,20400];
+
+// Completion distribution
+const completionBuckets  = ['<20%','20-40%','40-60%','60-80%','80-100%','100%'];
+const completionCounts   = [22000,45000,72000,115000,185000,61000];
+
+// Quality
+const qualities    = ['SD','HD','Full HD','4K'];
+const qualityPcts  = [10, 40, 35, 15];
+
+// Age groups
+const ageGroups    = ['Teen','Young Adult','Adult','Middle-Aged','Senior'];
+const ageShares    = [8, 24, 35, 22, 11];
+
+// Top movies
+const topMovies = [
+    {title:'Shining Horizons',genre:'Drama',    imdb:8.4,views:5820,comp:87,mins:112},
+    {title:'Velocity Code',   genre:'Action',   imdb:7.9,views:5640,comp:79,mins:128},
+    {title:'Quantum Protocol',genre:'Sci-Fi',   imdb:8.2,views:5310,comp:83,mins:142},
+    {title:'Laughing Shadows',genre:'Comedy',   imdb:7.5,views:5180,comp:91,mins:96},
+    {title:'Dark Reverie',    genre:'Thriller', imdb:8.0,views:4980,comp:76,mins:118},
+    {title:'Echo Chamber',    genre:'Drama',    imdb:7.7,views:4720,comp:85,mins:104},
+    {title:'Neon Requiem',    genre:'Sci-Fi',   imdb:7.6,views:4560,comp:80,mins:135},
+    {title:'Rising Tide',     genre:'Action',   imdb:7.3,views:4380,comp:74,mins:122},
+    {title:'Silent Watch',    genre:'Horror',   imdb:7.8,views:4249,comp:69,mins:98},
+    {title:'Paper Kingdom',   genre:'Animation',imdb:8.6,views:4050,comp:93,mins:88},
+];
+
+// ── Chart 1: Viewing Trend (Line) ────────────────────────────
+const ctx1 = document.getElementById('viewingTrendChart').getContext('2d');
+new Chart(ctx1, {
+    type: 'line',
+    data: {
+        labels: months,
+        datasets: [
+            {
+                label: 'Monthly Views (K)',
+                data: monthlyViews,
+                borderColor: '#5b8dee',
+                backgroundColor: 'rgba(91,141,238,0.08)',
+                borderWidth: 2.5, pointRadius: 3, pointHoverRadius: 6,
+                fill: true, tension: 0.4,
+            },
+            {
+                label: '7-Month Rolling Avg',
+                data: rollingAvg,
+                borderColor: '#a259ff',
+                borderWidth: 2, pointRadius: 0,
+                borderDash: [5,4], fill: false, tension: 0.4,
+            }
+        ]
+    },
+    options: {
+        responsive:true, interaction:{mode:'index',intersect:false},
+        plugins:{ legend:{position:'top'} },
+        scales:{
+            x:{ grid:gridOpts(), ticks:{...tickOpts(),maxTicksLimit:13} },
+            y:{ grid:gridOpts(), ticks:tickOpts(), beginAtZero:false }
+        }
+    }
+});
+
+// ── Chart 2: Genre Donut ─────────────────────────────────────
+const ctx2 = document.getElementById('genreChart').getContext('2d');
+new Chart(ctx2, {
+    type: 'doughnut',
+    data: {
+        labels: genres,
+        datasets: [{
+            data: genreViews,
+            backgroundColor: PALETTE,
+            borderWidth: 2, borderColor: '#080c14',
+            hoverOffset: 8,
+        }]
+    },
+    options: {
+        responsive:true, cutout:'65%',
+        plugins:{
+            legend:{position:'right', labels:{padding:10,font:{size:10}}},
+            tooltip:{callbacks:{label: ctx=>`${ctx.label}: ${ctx.raw}%`}}
+        }
+    }
+});
+
+// ── Chart 3: Device Pie ──────────────────────────────────────
+const ctx3 = document.getElementById('deviceChart').getContext('2d');
+new Chart(ctx3, {
+    type: 'pie',
+    data: {
+        labels: deviceTypes,
+        datasets: [{
+            data: deviceShares,
+            backgroundColor: ['#5b8dee','#00c9a7','#a259ff','#ffd166','#ff6b6b'],
+            borderWidth: 2, borderColor: '#080c14', hoverOffset: 8,
+        }]
+    },
+    options: {
+        responsive:true,
+        plugins:{
+            legend:{position:'right', labels:{padding:8,font:{size:10}}},
+            tooltip:{callbacks:{label: ctx=>`${ctx.label}: ${ctx.raw}%`}}
+        }
+    }
+});
+
+// ── Chart 4: Revenue Stacked Bar ─────────────────────────────
+const ctx4 = document.getElementById('revenueChart').getContext('2d');
+const revenueColors = ['#5b8dee','#a259ff','#00c9a7','#4a5570'];
+new Chart(ctx4, {
+    type: 'bar',
+    data: {
+        labels: months,
+        datasets: revenueTiers.map((t,i) => ({
+            label: t,
+            data: revenueMonthly[i],
+            backgroundColor: revenueColors[i],
+            borderRadius: i === 3 ? {topLeft:4,topRight:4} : 0,
+            stack: 'revenue',
+        }))
+    },
+    options: {
+        responsive:true, interaction:{mode:'index',intersect:false},
+        plugins:{ legend:{position:'top'} },
+        scales:{
+            x:{ stacked:true, grid:gridOpts(0.04), ticks:{...tickOpts(),maxTicksLimit:13} },
+            y:{ stacked:true, grid:gridOpts(), ticks:tickOpts() }
+        }
+    }
+});
+
+// ── Chart 5: User Growth Area ────────────────────────────────
+const ctx5 = document.getElementById('userGrowthChart').getContext('2d');
+new Chart(ctx5, {
+    type: 'line',
+    data: {
+        labels: months,
+        datasets: [{
+            label: 'Registered Users',
+            data: cumulativeUsers,
+            borderColor: '#00c9a7',
+            backgroundColor: 'rgba(0,201,167,0.10)',
+            borderWidth: 2.5, fill: true, tension: 0.4,
+            pointRadius: 2, pointHoverRadius: 6,
+        }]
+    },
+    options: {
+        responsive:true,
+        plugins:{ legend:{display:false} },
+        scales:{
+            x:{ grid:gridOpts(), ticks:{...tickOpts(),maxTicksLimit:13} },
+            y:{ grid:gridOpts(), ticks:tickOpts(), beginAtZero:false }
+        }
+    }
+});
+
+// ── Chart 6: Geographic Bar ──────────────────────────────────
+const ctx6 = document.getElementById('geoChart').getContext('2d');
+new Chart(ctx6, {
+    type: 'bar',
+    data: {
+        labels: countries,
+        datasets: [{
+            label: 'Total Views',
+            data: countryViews,
+            backgroundColor: countries.map((_,i) =>
+                `hsla(${214 + i*15},75%,${60-i*3}%,0.85)`),
+            borderRadius: 6,
+        }]
+    },
+    options: {
+        indexAxis:'y', responsive:true,
+        plugins:{legend:{display:false}},
+        scales:{
+            x:{ grid:gridOpts(), ticks:tickOpts() },
+            y:{ grid:{display:false}, ticks:tickOpts() }
+        }
+    }
+});
+
+// ── Chart 7: Completion Distribution ────────────────────────
+const ctx7 = document.getElementById('completionChart').getContext('2d');
+new Chart(ctx7, {
+    type: 'bar',
+    data: {
+        labels: completionBuckets,
+        datasets:[{
+            label: 'Sessions',
+            data: completionCounts,
+            backgroundColor: ['#ff6b6b','#ffd166','#f8961e','#00c9a7','#5b8dee','#a259ff'],
+            borderRadius: 6,
+        }]
+    },
+    options: {
+        responsive:true,
+        plugins:{legend:{display:false}},
+        scales:{
+            x:{ grid:{display:false}, ticks:tickOpts() },
+            y:{ grid:gridOpts(), ticks:tickOpts() }
+        }
+    }
+});
+
+// ── Chart 8: Stream Quality ──────────────────────────────────
+const ctx8 = document.getElementById('qualityChart').getContext('2d');
+new Chart(ctx8, {
+    type: 'bar',
+    data: {
+        labels: qualities,
+        datasets:[{
+            label: '% of Sessions',
+            data: qualityPcts,
+            backgroundColor: ['#8a97b5','#5b8dee','#a259ff','#00c9a7'],
+            borderRadius: 8,
+        }]
+    },
+    options: {
+        responsive:true,
+        plugins:{legend:{display:false}},
+        scales:{
+            x:{ grid:{display:false}, ticks:tickOpts() },
+            y:{ grid:gridOpts(), ticks:{...tickOpts(),callback:v=>v+'%'} }
+        }
+    }
+});
+
+// ── Chart 9: Age Group ───────────────────────────────────────
+const ctx9 = document.getElementById('ageChart').getContext('2d');
+new Chart(ctx9, {
+    type: 'bar',
+    data: {
+        labels: ageGroups,
+        datasets:[{
+            label: '% of Users',
+            data: ageShares,
+            backgroundColor: PALETTE.slice(0,5),
+            borderRadius: 8,
+        }]
+    },
+    options: {
+        responsive:true,
+        plugins:{legend:{display:false}},
+        scales:{
+            x:{ grid:{display:false}, ticks:tickOpts() },
+            y:{ grid:gridOpts(), ticks:{...tickOpts(),callback:v=>v+'%'} }
+        }
+    }
+});
+
+// ── Top Movies Table ─────────────────────────────────────────
+const maxViews = topMovies[0].views;
+const tbody = document.getElementById('topMoviesBody');
+topMovies.forEach((m, i) => {
+    const rank = i + 1;
+    const rankClass = rank === 1 ? 'rank-1' : rank === 2 ? 'rank-2' : rank === 3 ? 'rank-3' : 'rank-n';
+    const barColor = i < 3 ? '#ffd166' : i < 6 ? '#5b8dee' : '#4a5570';
+    const pctWidth = ((m.views / maxViews) * 100).toFixed(0);
+    tbody.innerHTML += `
+        <tr>
+            <td><span class="rank-badge ${rankClass}">${rank}</span></td>
+            <td><strong>${m.title}</strong></td>
+            <td style="color:var(--text-secondary)">${m.genre}</td>
+            <td style="color:var(--accent-5)">⭐ ${m.imdb}</td>
+            <td style="font-weight:600">${m.views.toLocaleString()}</td>
+            <td>
+                <div style="display:flex;align-items:center;gap:8px">
+                    <div class="progress-bar" style="width:80px">
+                        <div class="progress-fill" style="width:${m.comp}%;background:${m.comp>85?'#00c9a7':m.comp>70?'#5b8dee':'#ffd166'}"></div>
+                    </div>
+                    <span style="font-size:0.8rem">${m.comp}%</span>
+                </div>
+            </td>
+            <td style="color:var(--text-secondary)">${m.mins}m</td>
+            <td>
+                <div class="progress-bar" style="width:120px">
+                    <div class="progress-fill" style="width:${pctWidth}%;background:${barColor}"></div>
+                </div>
+            </td>
+        </tr>
+    `;
+});
+
+// ── KPI Animated Counter ─────────────────────────────────────
+function animateCounter(el, target, prefix='', suffix='', decimals=0) {
+    const duration = 1800, start = performance.now();
+    function update(now) {
+        const p = Math.min((now-start)/duration, 1);
+        const eased = 1 - Math.pow(1-p, 3);
+        const val = eased * target;
+        el.textContent = prefix + (decimals ? val.toFixed(decimals) : Math.round(val).toLocaleString()) + suffix;
+        if (p < 1) requestAnimationFrame(update);
+    }
+    requestAnimationFrame(update);
+}
+
+window.addEventListener('load', () => {
+    animateCounter(document.getElementById('kpiUsers'),   10000, '', '');
+    animateCounter(document.getElementById('kpiRevenue'), 842,   '$', 'K');
+    animateCounter(document.getElementById('kpiViews'),   500,   '', 'K');
+    animateCounter(document.getElementById('kpiWatchTime'),68,   '', 'm');
+    animateCounter(document.getElementById('kpiChurn'),   3.2,   '', '%', 1);
+
+    document.getElementById('lastUpdated').textContent =
+        'Updated: ' + new Date().toLocaleTimeString();
+});
+
+// ── Simulated Live Data Refresh ──────────────────────────────
+setInterval(() => {
+    document.getElementById('lastUpdated').textContent =
+        'Updated: ' + new Date().toLocaleTimeString();
+}, 30000);
+</script>
+</body>
+</html>
